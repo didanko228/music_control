@@ -9,11 +9,10 @@ import com.google.gson.JsonObject;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.SharedConstants;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.resource.ResourceType;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.PackType;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -37,12 +36,12 @@ public class ResourcePackUtils {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     public static boolean exists() {
-        return MinecraftClient.getInstance().getResourcePackManager().getIds().stream().anyMatch(
+        return Minecraft.getInstance().getResourcePackRepository().getAvailableIds().stream().anyMatch(
                 name -> name.startsWith(RESOURCEPACK_PROFILE_NAME));
     }
 
     public static boolean wasCreatedOrIsEnabled() {
-        return WAS_CREATED || MinecraftClient.getInstance().getResourcePackManager().getEnabledIds().stream().anyMatch(
+        return WAS_CREATED || Minecraft.getInstance().getResourcePackRepository().getSelectedIds().stream().anyMatch(
                 name -> name.startsWith(RESOURCEPACK_PROFILE_NAME));
     }
 
@@ -133,15 +132,15 @@ public class ResourcePackUtils {
         }
 
         WAS_CREATED = true;
-        MinecraftClient.getInstance().getResourcePackManager().scanPacks();
-        MinecraftClient.getInstance().getResourcePackManager().enable(resourcePackProfileName);
+        Minecraft.getInstance().getResourcePackRepository().reload();
+        Minecraft.getInstance().getResourcePackRepository().addPack(resourcePackProfileName);
     }
 
     private static String findNextAvailablePath() {
         String resourcePackName = MusicControlClient.MOD_ID;
         int i = 0;
 
-        final Path resourcePackDir = MinecraftClient.getInstance().getResourcePackDir();
+        final Path resourcePackDir = Minecraft.getInstance().getResourcePackDirectory();
         RESOURCEPACK_PATH = resourcePackDir.resolve(resourcePackName);
 
         while (Files.exists(RESOURCEPACK_PATH)) {
@@ -154,10 +153,10 @@ public class ResourcePackUtils {
     }
 
     private static void setPaths() {
-        Optional<String> selectedResourcePack = MinecraftClient.getInstance().getResourcePackManager().getEnabledIds().stream()
+        Optional<String> selectedResourcePack = Minecraft.getInstance().getResourcePackRepository().getSelectedIds().stream()
                 .filter(name -> name.startsWith(RESOURCEPACK_PROFILE_NAME)).findFirst();
         selectedResourcePack.ifPresent(name -> {
-            RESOURCEPACK_PATH = MinecraftClient.getInstance().getResourcePackDir().resolve(name.substring(5));
+            RESOURCEPACK_PATH = Minecraft.getInstance().getResourcePackDirectory().resolve(name.substring(5));
             ASSETS_PATH = RESOURCEPACK_PATH.resolve("assets");
         });
     }
@@ -170,10 +169,10 @@ public class ResourcePackUtils {
 
                 JsonObject data = new JsonObject();
                 JsonObject pack = new JsonObject();
-                int format = SharedConstants.getGameVersion().packVersion(ResourceType.CLIENT_RESOURCES).major();
+                int format = SharedConstants.getCurrentVersion().packVersion(PackType.CLIENT_RESOURCES).major();
                 pack.addProperty("min_format", format);
                 pack.addProperty("max_format", format + 1);
-                pack.addProperty("description", Text.translatable("music_control.metadata.description").getString());
+                pack.addProperty("description", Component.translatable("music_control.metadata.description").getString());
                 data.add("pack", pack);
 
                 try (PrintWriter out = new PrintWriter(new FileWriter(path.toFile()))) {

@@ -10,13 +10,15 @@ import com.github.charlyb01.music_control.imixin.PauseResumeIMixin;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.sound.*;
-import net.minecraft.sound.MusicSound;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.random.Random;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.client.sounds.MusicManager;
+import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.util.RandomSource;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -29,54 +31,54 @@ import java.util.HashSet;
 
 import static com.github.charlyb01.music_control.categories.Music.EMPTY_MUSIC;
 
-@Mixin(MusicTracker.class)
+@Mixin(MusicManager.class)
 public abstract class MusicTrackerMixin {
     @Shadow
     @Final
-    private MinecraftClient client;
+    private Minecraft minecraft;
     @Shadow
     @Final
-    private Random random;
+    private RandomSource random;
     @Shadow
-    private int timeUntilNextSong;
+    private int nextSongDelay;
     @Shadow
-    private SoundInstance current;
+    private SoundInstance currentMusic;
     @Shadow
-    private float volume;
+    private float currentGain;
 
-    @Shadow public abstract void play(MusicSound music);
+    @Shadow public abstract void startPlaying(net.minecraft.sounds.Music music);
 
     @Unique
     private boolean displayPrompted = false;
 
-    @Inject(method = "play", at = @At("HEAD"), cancellable = true)
-    private void playMusic(MusicSound instance, CallbackInfo ci) {
+    @Inject(method = "startPlaying", at = @At("HEAD"), cancellable = true)
+    private void playMusic(net.minecraft.sounds.Music instance, CallbackInfo ci) {
 
         MusicControlClient.currentEvent = instance != null && instance.sound() != null
-                ? instance.sound().value().id()
+                ? instance.sound().value().location()
                 : null;
 
         MusicControlClient.inCustomTracking = false;
 
         // do nothing if world is not loaded or controller is not enabled
-        if (!MusicControlClient.init || this.client.world == null) {
+        if (!MusicControlClient.init || this.minecraft.level == null) {
             return;
         }
 
         // reset the pending time if it should not play
         if (!MusicControlClient.shouldPlay) {
             MusicControlClient.shouldPlay = true;
-            this.timeUntilNextSong = Integer.MAX_VALUE;
+            this.nextSongDelay = Integer.MAX_VALUE;
             ci.cancel();
             return;
         }
 
         // stop current music
-        boolean wasPlaying = this.client.getSoundManager().isPlaying(this.current);
-        this.client.getSoundManager().stop(this.current);
+        boolean wasPlaying = this.minecraft.getSoundManager().isActive(this.currentMusic);
+        this.minecraft.getSoundManager().stop(this.currentMusic);
 
-        if (instance != null && this.client.getMusicVolume() <= 0.f) {
-            Utils.print(this.client, Text.translatable("music.silent_biome"));
+        if (instance != null && this.minecraft.getMusicVolume() <= 0.f) {
+            Utils.print(this.minecraft, Component.translatable("music.silent_biome"));
             ci.cancel();
             return;
         }
@@ -102,15 +104,15 @@ public abstract class MusicTrackerMixin {
                 && MusicControlClient.currentCategory.equals(Music.DEFAULT_MUSICS)
                 && Music.MUSIC_BY_EVENT.containsKey(MusicControlClient.currentEvent)) {
             // normal procedure
-            boolean creative = this.client.player != null && this.client.player.isCreative();
+            boolean creative = this.minecraft.player != null && this.minecraft.player.isCreative();
             final HashSet<Music> musics = MusicIdentifier.getListFromEvent(
-                    MusicControlClient.currentEvent, this.client.player, this.client.world, this.random);
+                    MusicControlClient.currentEvent, this.minecraft.player, this.minecraft.level, this.random);
 
             if (musics.isEmpty()) {
                 // this means the current event corresponds to
                 // an event with no music.
                 MusicControlClient.currentMusic = MusicIdentifier.getFallback(
-                        this.client.world.getRegistryKey(), creative, this.random);
+                        this.minecraft.level.dimension(), creative, this.random);
             } else {
                 // play a music from current event
                 MusicControlClient.currentMusic = MusicIdentifier.getFromList(musics, this.random);
@@ -124,23 +126,23 @@ public abstract class MusicTrackerMixin {
         if (MusicControlClient.currentMusic != null || (instance != null && instance.sound() != null)) {
             // music in no event and no/default namespace
             // should try play with default player
-            this.current = PositionedSoundInstance.music(MusicControlClient.currentMusic == null
+            this.currentMusic = SimpleSoundInstance.forMusic(MusicControlClient.currentMusic == null
                     ? instance.sound().value()
-                    : SoundEvent.of(MusicControlClient.currentMusic));
+                    : SoundEvent.createVariableRangeEvent(MusicControlClient.currentMusic));
         }
 
-        if (this.current.getSound() != SoundManager.MISSING_SOUND) {
-            this.client.getSoundManager().play(this.current);
+        if (this.currentMusic.getSound() != SoundManager.EMPTY_SOUND) {
+            this.minecraft.getSoundManager().play(this.currentMusic);
             MusicControlClient.inCustomTracking = true;
         }
 
         displayMusic();
 
-        this.timeUntilNextSong = Integer.MAX_VALUE;
+        this.nextSongDelay = Integer.MAX_VALUE;
         ci.cancel();
     }
 
-    @Inject(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/MinecraftClient;getMusicInstance()Lnet/minecraft/sound/MusicSound;"), cancellable = true)
+    @Inject(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;getSituationalMusic()Lnet/minecraft/sounds/Music;"), cancellable = true)
     private void handleMusic(CallbackInfo ci) {
         handlePreviousMusicKey();
         handleNextMusicKey();
@@ -149,9 +151,9 @@ public abstract class MusicTrackerMixin {
         handleDisplayMusicKey();
 
         if (MusicControlClient.inCustomTracking) {
-            if (this.client == null // no client
-                    || !MusicControlClient.init || this.client.world == null // not in game
-                    || this.current == null || !this.client.getSoundManager().isPlaying(this.current)) { // current stopped
+            if (this.minecraft == null // no client
+                    || !MusicControlClient.init || this.minecraft.level == null // not in game
+                    || this.currentMusic == null || !this.minecraft.getSoundManager().isActive(this.currentMusic)) { // current stopped
                 MusicControlClient.inCustomTracking = false;
             } else {
                 // The music in playing could be forcedly replaced by the original tracker
@@ -163,48 +165,48 @@ public abstract class MusicTrackerMixin {
 
         // Stop decrementing if music paused
         if (MusicControlClient.isPaused &&
-                (this.current == null
-                || (this.client != null && !this.client.getSoundManager().isPlaying(this.current)))) {
-            this.timeUntilNextSong++;
+                (this.currentMusic == null
+                || (this.minecraft != null && !this.minecraft.getSoundManager().isActive(this.currentMusic)))) {
+            this.nextSongDelay++;
         }
     }
 
-    @WrapWithCondition(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sound/MusicTracker;play(Lnet/minecraft/sound/MusicSound;)V"))
-    private boolean cancelPlayIfZeroedVolume(MusicTracker instance, MusicSound music) {
-        return this.client.getMusicVolume() > 0.f;
+    @WrapWithCondition(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/MusicManager;startPlaying(Lnet/minecraft/sounds/Music;)V"))
+    private boolean cancelPlayIfZeroedVolume(MusicManager instance, net.minecraft.sounds.Music music) {
+        return this.minecraft.getMusicVolume() > 0.f;
     }
 
     @Inject(method = "tick", at = @At("HEAD"))
     private void fadeNextMusic(CallbackInfo ci) {
-        if (this.current == null) return;
+        if (this.currentMusic == null) return;
         if (ModConfig.get().general.timer.fadeDuration <= 0) return;
 
-        MusicSound instance = this.client.getMusicInstance();
+        net.minecraft.sounds.Music instance = this.minecraft.getSituationalMusic();
         if (instance.sound() == null) return;
 
         float delta = 1.f / (ModConfig.get().general.timer.fadeDuration * 20);
-        Identifier nextEvent = instance.sound().value().id();
+        Identifier nextEvent = instance.sound().value().location();
 
         if (MusicIdentifier.shouldNotChangeMusic(nextEvent)) {
-            if (this.volume < 1.f) {
-                this.volume = Math.min(1.f, this.volume + delta);
-                this.client.getSoundManager().setVolume(this.current.getCategory(), this.volume);
+            if (this.currentGain < 1.f) {
+                this.currentGain = Math.min(1.f, this.currentGain + delta);
+                this.minecraft.getSoundManager().updateCategoryVolume(this.currentMusic.getSource(), this.currentGain);
             }
         } else {
-            this.volume = Math.max(0.f, this.volume - delta);
-            this.client.getSoundManager().setVolume(this.current.getCategory(), this.volume);
+            this.currentGain = Math.max(0.f, this.currentGain - delta);
+            this.minecraft.getSoundManager().updateCategoryVolume(this.currentMusic.getSource(), this.currentGain);
 
-            if (this.volume == 0.f) {
-                this.client.getSoundManager().stop(this.current);
-                if (this.client.getMusicVolume() > 0.f) {
-                    this.play(instance);
+            if (this.currentGain == 0.f) {
+                this.minecraft.getSoundManager().stop(this.currentMusic);
+                if (this.minecraft.getMusicVolume() > 0.f) {
+                    this.startPlaying(instance);
                 }
             }
         }
     }
 
-    @WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sound/MusicTracker;canFadeTowardsVolume(F)Z"))
-    private boolean useOnlyOneFadeMethod(MusicTracker instance, float volume, Operation<Boolean> original) {
+    @WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/MusicManager;fadePlaying(F)Z"))
+    private boolean useOnlyOneFadeMethod(MusicManager instance, float volume, Operation<Boolean> original) {
         return ModConfig.get().general.timer.fadeDuration <= 0 && original.call(instance, volume);
     }
 
@@ -221,17 +223,17 @@ public abstract class MusicTrackerMixin {
 
     @Unique
     private void printPaused() {
-        Utils.print(this.client, Text.translatable("music.paused"));
+        Utils.print(this.minecraft, Component.translatable("music.paused"));
     }
 
     @Unique
     private void printMusic() {
-        if (this.client.world == null)
+        if (this.minecraft.level == null)
             return;
 
-        final String currentMusic = this.current == null || this.current.getSound() == null
+        final String currentMusic = this.currentMusic == null || this.currentMusic.getSound() == null
                 ? EMPTY_MUSIC
-                : this.current.getSound().getIdentifier().toString();
+                : this.currentMusic.getSound().getLocation().toString();
         if (currentMusic.equals(EMPTY_MUSIC)) {
             if (!this.displayPrompted) {
                 return;
@@ -239,19 +241,19 @@ public abstract class MusicTrackerMixin {
             this.displayPrompted = false;
 
             if (ModConfig.get().cosmetics.display.remainingSeconds) {
-                double remaining = this.timeUntilNextSong / 20.0;
-                Utils.print(this.client, Text.translatable("music.no_playing_with_time", String.valueOf(remaining)));
+                double remaining = this.nextSongDelay / 20.0;
+                Utils.print(this.minecraft, Component.translatable("music.no_playing_with_time", String.valueOf(remaining)));
             } else {
-                Utils.print(this.client, Text.translatable("music.no_playing"));
+                Utils.print(this.minecraft, Component.translatable("music.no_playing"));
             }
         } else {
-            Text category = Text.translatableWithFallback("music.category." + MusicControlClient.currentCategory,
+            Component category = Component.translatableWithFallback("music.category." + MusicControlClient.currentCategory,
                     MusicControlClient.currentCategory.toUpperCase().replace('_', ' '));
-            Text music = Text.translatable(currentMusic);
-            Text content = MusicControlClient.categoryChanged
-                ? Text.translatable("music.format.category", category, music)
+            Component music = Component.translatable(currentMusic);
+            Component content = MusicControlClient.categoryChanged
+                ? Component.translatable("music.format.category", category, music)
                 : music;
-            Utils.print(this.client, Text.translatable("record.nowPlaying", content));
+            Utils.print(this.minecraft, Component.translatable("record.nowPlaying", content));
         }
     }
 
@@ -265,7 +267,7 @@ public abstract class MusicTrackerMixin {
                 printPaused();
             } else {
                 this.displayPrompted = ModConfig.get().cosmetics.display.atMusicStart;
-                this.play(null);
+                this.startPlaying(null);
             }
         }
     }
@@ -280,7 +282,7 @@ public abstract class MusicTrackerMixin {
                 printPaused();
             } else {
                 this.displayPrompted = ModConfig.get().cosmetics.display.atMusicStart;
-                this.play(this.client.getMusicInstance());
+                this.startPlaying(this.minecraft.getSituationalMusic());
             }
         }
     }
@@ -292,17 +294,17 @@ public abstract class MusicTrackerMixin {
 
             if (MusicControlClient.isPaused) {
                 MusicControlClient.isPaused = false;
-                ((PauseResumeIMixin) this.client.getSoundManager()).music_control$resumeMusic();
+                ((PauseResumeIMixin) this.minecraft.getSoundManager()).music_control$resumeMusic();
 
-                if (this.client.player != null) {
-                    Utils.print(this.client, Text.translatable("music.play"));
+                if (this.minecraft.player != null) {
+                    Utils.print(this.minecraft, Component.translatable("music.play"));
                 }
             } else {
                 MusicControlClient.isPaused = true;
-                ((PauseResumeIMixin) this.client.getSoundManager()).music_control$pauseMusic();
+                ((PauseResumeIMixin) this.minecraft.getSoundManager()).music_control$pauseMusic();
 
-                if (this.client.player != null) {
-                    Utils.print(this.client, Text.translatable("music.pause"));
+                if (this.minecraft.player != null) {
+                    Utils.print(this.minecraft, Component.translatable("music.pause"));
                 }
             }
         }
@@ -316,7 +318,7 @@ public abstract class MusicTrackerMixin {
             } else {
                 MusicControlClient.categoryChanged = true;
                 MusicCategories.changeCategory(MusicControlClient.nextCategory);
-                this.play(this.client.getMusicInstance());
+                this.startPlaying(this.minecraft.getSituationalMusic());
             }
 
             if (MusicControlClient.nextCategory) {
