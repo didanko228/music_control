@@ -60,7 +60,7 @@ public class ConfigPanel extends WBox {
 
     private void backToMusicScreen(PackRepository manager) {
         this.client.options.updateResourcePacks(manager);
-        this.client.setScreen(this.previousScreen);
+        this.client.gui.setScreen(this.previousScreen);
         this.previousScreen = null;
         this.updateLayout();
     }
@@ -72,8 +72,8 @@ public class ConfigPanel extends WBox {
         WButton enableButton = new WButton(Component.translatable("gui.music_control.button.enable"));
         enableButton.setEnabled(ResourcePackUtils.exists());
         enableButton.setOnClick(() -> {
-            this.previousScreen = this.client.screen;
-            this.client.setScreen(new PackSelectionScreen(
+            this.previousScreen = this.client.gui.screen();
+            this.client.gui.setScreen(new PackSelectionScreen(
                     this.client.getResourcePackRepository(),
                     this::backToMusicScreen,
                     this.client.getResourcePackDirectory(),

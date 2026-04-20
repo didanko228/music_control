@@ -156,7 +156,7 @@ public class MusicKeyBinding {
             }
 
             while (openMenu.consumeClick()) {
-                client.setScreen(new MusicControlScreen(new MusicControlGUI(client)));
+                client.gui.setScreen(new MusicControlScreen(new MusicControlGUI(client)));
             }
         });
     }

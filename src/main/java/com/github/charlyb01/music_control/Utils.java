@@ -10,8 +10,8 @@ public class Utils {
 
     public static void print(final Minecraft client, final Component text) {
         switch (ModConfig.get().cosmetics.display.type) {
-            case JUKEBOX -> client.gui.setOverlayMessage(text, true);
-            case ACTION_BAR -> client.gui.setOverlayMessage(text, false);
+            case JUKEBOX -> client.gui.hud.setOverlayMessage(text, true);
+            case ACTION_BAR -> client.gui.hud.setOverlayMessage(text, false);
             case CHAT -> {
                 if (client.player != null) {
                     client.player.sendOverlayMessage(text);
