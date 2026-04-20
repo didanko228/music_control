@@ -12,6 +12,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.sound.*;
+import net.minecraft.sound.MusicSound;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
@@ -43,16 +44,16 @@ public abstract class MusicTrackerMixin {
     @Shadow
     private float volume;
 
-    @Shadow public abstract void play(MusicInstance music);
+    @Shadow public abstract void play(MusicSound music);
 
     @Unique
     private boolean displayPrompted = false;
 
     @Inject(method = "play", at = @At("HEAD"), cancellable = true)
-    private void playMusic(MusicInstance instance, CallbackInfo ci) {
+    private void playMusic(MusicSound instance, CallbackInfo ci) {
 
-        MusicControlClient.currentEvent = instance != null && instance.music() != null
-                ? instance.music().sound().value().id()
+        MusicControlClient.currentEvent = instance != null && instance.sound() != null
+                ? instance.sound().value().id()
                 : null;
 
         MusicControlClient.inCustomTracking = false;
@@ -74,7 +75,7 @@ public abstract class MusicTrackerMixin {
         boolean wasPlaying = this.client.getSoundManager().isPlaying(this.current);
         this.client.getSoundManager().stop(this.current);
 
-        if (instance != null && instance.volume() <= 0.f) {
+        if (instance != null && this.client.getMusicVolume() <= 0.f) {
             Utils.print(this.client, Text.translatable("music.silent_biome"));
             ci.cancel();
             return;
@@ -120,12 +121,12 @@ public abstract class MusicTrackerMixin {
             MusicControlClient.currentMusic = MusicIdentifier.getFromCategory(this.random);
         }
 
-        if (MusicControlClient.currentMusic != null || (instance != null && instance.music() != null)) {
+        if (MusicControlClient.currentMusic != null || (instance != null && instance.sound() != null)) {
             // music in no event and no/default namespace
             // should try play with default player
             this.current = PositionedSoundInstance.music(MusicControlClient.currentMusic == null
-                    ? instance.music().sound().value()
-                    : SoundEvent.of(MusicControlClient.currentMusic), 1.f);
+                    ? instance.sound().value()
+                    : SoundEvent.of(MusicControlClient.currentMusic));
         }
 
         if (this.current.getSound() != SoundManager.MISSING_SOUND) {
@@ -139,7 +140,7 @@ public abstract class MusicTrackerMixin {
         ci.cancel();
     }
 
-    @Inject(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sound/MusicInstance;music()Lnet/minecraft/sound/MusicSound;"), cancellable = true)
+    @Inject(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/MinecraftClient;getMusicInstance()Lnet/minecraft/sound/MusicSound;"), cancellable = true)
     private void handleMusic(CallbackInfo ci) {
         handlePreviousMusicKey();
         handleNextMusicKey();
@@ -168,9 +169,9 @@ public abstract class MusicTrackerMixin {
         }
     }
 
-    @WrapWithCondition(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sound/MusicTracker;play(Lnet/minecraft/client/sound/MusicInstance;)V"))
-    private boolean cancelPlayIfZeroedVolume(MusicTracker instance, MusicInstance music) {
-        return music.volume() > 0.f;
+    @WrapWithCondition(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sound/MusicTracker;play(Lnet/minecraft/sound/MusicSound;)V"))
+    private boolean cancelPlayIfZeroedVolume(MusicTracker instance, MusicSound music) {
+        return this.client.getMusicVolume() > 0.f;
     }
 
     @Inject(method = "tick", at = @At("HEAD"))
@@ -178,24 +179,24 @@ public abstract class MusicTrackerMixin {
         if (this.current == null) return;
         if (ModConfig.get().general.timer.fadeDuration <= 0) return;
 
-        MusicInstance instance = this.client.getMusicInstance();
-        if (instance.music() == null) return;
+        MusicSound instance = this.client.getMusicInstance();
+        if (instance.sound() == null) return;
 
         float delta = 1.f / (ModConfig.get().general.timer.fadeDuration * 20);
-        Identifier nextEvent = instance.music().sound().value().id();
+        Identifier nextEvent = instance.sound().value().id();
 
         if (MusicIdentifier.shouldNotChangeMusic(nextEvent)) {
             if (this.volume < 1.f) {
                 this.volume = Math.min(1.f, this.volume + delta);
-                this.client.getSoundManager().setVolume(this.current, this.volume);
+                this.client.getSoundManager().setVolume(this.current.getCategory(), this.volume);
             }
         } else {
             this.volume = Math.max(0.f, this.volume - delta);
-            this.client.getSoundManager().setVolume(this.current, this.volume);
+            this.client.getSoundManager().setVolume(this.current.getCategory(), this.volume);
 
             if (this.volume == 0.f) {
                 this.client.getSoundManager().stop(this.current);
-                if (instance.volume() > 0.f) {
+                if (this.client.getMusicVolume() > 0.f) {
                     this.play(instance);
                 }
             }
