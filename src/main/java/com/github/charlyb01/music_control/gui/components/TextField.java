@@ -3,7 +3,8 @@ package com.github.charlyb01.music_control.gui.components;
 import io.github.cottonmc.cotton.gui.widget.TooltipBuilder;
 import io.github.cottonmc.cotton.gui.widget.WTextField;
 import java.util.ArrayList;
-import net.minecraft.client.gui.GuiGraphics;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 public class TextField extends WTextField {
@@ -27,7 +28,7 @@ public class TextField extends WTextField {
     }
 
     @Override
-    public void renderTooltip(GuiGraphics context, int x, int y, int tX, int tY) {
+    public void renderTooltip(GuiGraphicsExtractor context, int x, int y, int tX, int tY) {
         if (this.tickCount < RENDER_DELAY) return;
         super.renderTooltip(context, x, y, tX, tY);
     }

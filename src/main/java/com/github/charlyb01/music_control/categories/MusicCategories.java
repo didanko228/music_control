@@ -36,7 +36,7 @@ public class MusicCategories {
             MusicControlClient.init = true;
         }
 
-        RandomSource random = RandomSource.createNewThreadLocalInstance();
+        RandomSource random = RandomSource.createThreadLocalInstance();
         HashSet<Music> musics = new HashSet<>();
         HashSet<Music> discs = new HashSet<>();
         MUSIC_BY_NAMESPACE.put(ALL_MUSICS, musics);

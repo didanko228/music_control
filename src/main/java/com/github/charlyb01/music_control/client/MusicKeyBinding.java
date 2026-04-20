@@ -7,7 +7,7 @@ import com.github.charlyb01.music_control.config.ModConfig;
 import com.github.charlyb01.music_control.gui.MusicControlGUI;
 import com.github.charlyb01.music_control.gui.MusicControlScreen;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundSource;
@@ -33,70 +33,70 @@ public class MusicKeyBinding {
     }
 
     private static void registerKeys() {
-        previousMusic = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        previousMusic = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.music_control.previousMusic",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_LEFT,
                 mainCategory
         ));
 
-        nextMusic = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        nextMusic = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.music_control.nextMusic",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_RIGHT,
                 mainCategory
         ));
 
-        pauseResume = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        pauseResume = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.music_control.pause",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_RIGHT_SHIFT,
                 mainCategory
         ));
 
-        loopMusic = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        loopMusic = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.music_control.loop",
                 InputConstants.Type.KEYSYM,
                 InputConstants.UNKNOWN.getValue(),
                 mainCategory
         ));
 
-        previousCategory = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        previousCategory = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.music_control.previousCategory",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_PAGE_UP,
                 mainCategory
         ));
 
-        nextCategory = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        nextCategory = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.music_control.nextCategory",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_PAGE_DOWN,
                 mainCategory
         ));
 
-        printMusic = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        printMusic = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.music_control.print",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_RIGHT_CONTROL,
                 mainCategory
         ));
 
-        volumeUp = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        volumeUp = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.music_control.volumeUp",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_UP,
                 mainCategory
         ));
 
-        volumeDown = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        volumeDown = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.music_control.volumeDown",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_DOWN,
                 mainCategory
         ));
 
-        openMenu = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        openMenu = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.music_control.openMenu",
                 InputConstants.Type.KEYSYM,
                 GLFW.GLFW_KEY_M,

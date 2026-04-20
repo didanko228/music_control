@@ -14,14 +14,14 @@ public class Utils {
             case ACTION_BAR -> client.gui.setOverlayMessage(text, false);
             case CHAT -> {
                 if (client.player != null) {
-                    client.player.displayClientMessage(text, false);
+                    client.player.sendOverlayMessage(text);
                 }
             }
         }
     }
 
     public static boolean isNight(final Level world) {
-        long time = world.getDayTime() % 24000L;
+        long time = world.getOverworldClockTime() % 24000L;
         return time > 13000L && time < 23000L;
     }
 }
